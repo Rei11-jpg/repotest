@@ -18,7 +18,10 @@ public final class BarDetector {
         return r > 150 && g > 180 && b > 195 && b - r >= 8;
     }
 
-    public static boolean arrowInOrange(int w, int h, Pixels p) {
+    public record Result(int arrow, int start, int end) {}
+
+    // null kalau bar + panah tidak ada di layar
+    public static Result find(int w, int h, Pixels p) {
         int x0 = (int) (w * X_MIN), x1 = (int) (w * X_MAX);
         int y0 = (int) (h * Y_MIN), y1 = (int) (h * Y_MAX);
 
@@ -38,7 +41,7 @@ public final class BarDetector {
             }
             if (total > best) { best = total; bestY = y; start = first; end = last; mid = center; }
         }
-        if (bestY < 0) return false;
+        if (bestY < 0) return null;
 
         // 2. ukur tinggi area oranye (cek 3 kolom, karena satu kolom bisa ketutup panah)
         int top = bestY, bottom = bestY;
@@ -49,7 +52,10 @@ public final class BarDetector {
             if (b - t > bottom - top) { top = t; bottom = b; }
         }
         int bar = bottom - top + 1;
-        if (bar < 4) return false;
+        if (bar < 4) return null;
+        // bar asli punya garis hitam panjang di atas dan bawahnya (cegah salah klik)
+        if (!hasBlackLine(p, x0, x1, top - bar / 2, top, bar * 8, h)
+                || !hasBlackLine(p, x0, x1, bottom, bottom + bar / 2, bar * 8, h)) return null;
 
         // 3. panah = kolom terang yang menonjol di atas DAN di bawah bar
         long sum = 0;
@@ -61,9 +67,22 @@ public final class BarDetector {
                 count++;
             }
         }
-        if (count < 3) return false;
+        if (count < 3 || count > bar * 2) return null;
         int arrow = (int) (sum / count);
-        return arrow >= start - TOLERANCE && arrow <= end + TOLERANCE;
+        return new Result(arrow, start - TOLERANCE, end + TOLERANCE);
+    }
+
+    private static boolean hasBlackLine(Pixels p, int x0, int x1, int from, int to, int need, int h) {
+        for (int y = Math.max(0, from); y <= Math.min(h - 1, to); y++) {
+            int run = 0;
+            for (int x = x0; x < x1; x++) {
+                int c = p.argb(x, y);
+                boolean black = (c >> 16 & 255) < 30 && (c >> 8 & 255) < 30 && (c & 255) < 30;
+                run = black ? run + 1 : 0;
+                if (run >= need) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isOrangeOrShade(int c) {
