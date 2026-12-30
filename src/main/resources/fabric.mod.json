@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "automine",
+  "version": "${version}",
+  "name": "AutoMine Bar",
+  "description": "Klik kiri otomatis saat kursor minigame mining ada di zona oren.",
+  "environment": "client",
+  "entrypoints": { "client": ["id.automine.AutoMineClient"] },
+  "mixins": ["automine.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

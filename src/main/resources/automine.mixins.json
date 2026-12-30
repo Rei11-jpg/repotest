@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "id.automine.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["GameRendererMixin", "GuiAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

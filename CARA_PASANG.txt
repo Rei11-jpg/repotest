@@ -1,0 +1,26 @@
+CARA BUILD (pilih salah satu)
+
+A. Lewat GitHub (tanpa install apa-apa)
+ 1. Buat repository baru di github.com.
+ 2. Upload SEMUA isi folder ini, termasuk folder .github (folder ini tersembunyi di sebagian komputer).
+    Kalau .github tidak ikut: Add file > Create new file, ketik nama
+    .github/workflows/build.yml lalu tempel isi file build.yml.
+ 3. Buka tab Actions, tunggu "build" centang hijau.
+ 4. Download "automine-jar" di bagian Artifacts, lalu extract.
+
+B. Di PC sendiri (butuh JDK 25)
+ Buka terminal di folder ini:  Windows: gradlew.bat build    Linux/Mac: ./gradlew build
+ Hasilnya di build/libs/
+
+PASANG
+ Taruh file .jar (yang namanya TANPA "sources") di folder mods, bersama Fabric Loader + Fabric API 1.21.11.
+
+TOMBOL (bisa diganti di Controls)
+ O     nyalakan / matikan
+ [ ]   lead -/+ 10 ms. Klik TELAT (panah sudah lewat) -> tambah. Klik KECEPETAN -> kurangi.
+ \     matikan cek judul x/5, kalau mod sama sekali tidak mau klik
+
+CATATAN
+ - Jendela Minecraft harus aktif, HUD jangan disembunyikan.
+ - Right-click untuk mulai mining tetap manual.
+ - Deteksi berdasarkan warna bar di video. Resource pack / shader yang mengubah warna bisa bikin gagal.
