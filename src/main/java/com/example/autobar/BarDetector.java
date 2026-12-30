@@ -1,80 +1,104 @@
 package com.example.autobar;
 
+import java.util.ArrayList;
+import java.util.List;
+
+/** Mencari bar minigame di gambar layar. Java murni, tanpa kelas Minecraft. */
 public final class BarDetector {
-    public interface Pixels { int argb(int x, int y); }
+	public interface Pixels {
+		int argb(int x, int y);
+	}
 
-    // Area layar yang discan (persentase). Ubah kalau bar kamu di luar area ini.
-    private static final double X_MIN = 0.02, X_MAX = 0.98, Y_MIN = 0.15, Y_MAX = 0.85;
-    private static final int MIN_RUN = 12;   // panjang minimal potongan oranye (piksel)
-    private static final int TOLERANCE = 4;  // besarkan kalau sering telat/terlewat
+	public record Bar(int zoneLeft, int zoneRight, double cursorX) {
+	}
 
-    static boolean isOrange(int c) {
-        int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
-        return r > 150 && g > 100 && g < 190 && b < 90 && r - g > 25;
-    }
+	private static final int STEP = 2;
 
-    static boolean isArrow(int c) { // putih kebiruan
-        int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
-        return r > 150 && g > 180 && b > 195 && b - r >= 8;
-    }
+	private static boolean isOrange(int c) {
+		int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+		return r > 170 && r < 225 && g > 115 && g < 160 && b < 60;
+	}
 
-    public static boolean arrowInOrange(int w, int h, Pixels p) {
-        int x0 = (int) (w * X_MIN), x1 = (int) (w * X_MAX);
-        int y0 = (int) (h * Y_MIN), y1 = (int) (h * Y_MAX);
+	private static boolean isCursor(int c) {
+		int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+		return r > 160 && g > 175 && b > 185 && b - r >= 8 && b - r < 50;
+	}
 
-        // 1. cari baris dengan oranye terbanyak
-        int bestY = -1, best = 29, start = 0, end = 0, mid = 0;
-        for (int y = y0; y < y1; y++) {
-            int total = 0, run = 0, first = -1, last = -1, longest = 0, center = 0;
-            for (int x = x0; x <= x1; x++) {
-                if (x < x1 && isOrange(p.argb(x, y))) { run++; continue; }
-                if (run >= MIN_RUN) {
-                    total += run;
-                    if (first < 0) first = x - run;
-                    last = x - 1;
-                    if (run > longest) { longest = run; center = x - run / 2 - 1; }
-                }
-                run = 0;
-            }
-            if (total > best) { best = total; bestY = y; start = first; end = last; mid = center; }
-        }
-        if (bestY < 0) return false;
+	public static Bar find(Pixels p, int width, int height) {
+		int x0 = width / 20, x1 = width - x0;
+		int yEnd = (int) (height * 0.80);
+		int minPixels = width / 40;
+		int top = -1;
+		for (int y = (int) (height * 0.50); y < yEnd; y += STEP) {
+			int n = 0;
+			for (int x = x0; x < x1; x++) {
+				if (isOrange(p.argb(x, y))) n++;
+			}
+			if (n >= minPixels) {
+				if (top < 0) top = y;
+			} else if (top >= 0) {
+				Bar bar = check(p, width, height, top, y - STEP);
+				if (bar != null) return bar;
+				top = -1;
+			}
+		}
+		return null;
+	}
 
-        // 2. ukur tinggi area oranye (cek 3 kolom, karena satu kolom bisa ketutup panah)
-        int top = bestY, bottom = bestY;
-        for (int col : new int[]{start, mid, end}) {
-            int t = bestY, b = bestY;
-            while (t > 0 && isOrangeOrShade(p.argb(col, t - 1))) t--;
-            while (b < h - 1 && isOrangeOrShade(p.argb(col, b + 1))) b++;
-            if (b - t > bottom - top) { top = t; bottom = b; }
-        }
-        int bar = bottom - top + 1;
-        if (bar < 4) return false;
+	private static Bar check(Pixels p, int width, int height, int top, int bottom) {
+		int row = (top + bottom) / 2;
+		int t = bottom - top + STEP; // tebal garis oren, dipakai sebagai satuan ukuran
+		if (t < 6 || t > height / 20) return null;
+		int x0 = width / 20, x1 = width - x0;
 
-        // 3. panah = kolom terang yang menonjol di atas DAN di bawah bar
-        long sum = 0;
-        int count = 0;
-        for (int x = x0; x < x1; x++) {
-            if (hasArrow(p, x, top - bar, top - bar / 2, h)
-                    && hasArrow(p, x, bottom + bar / 2, bottom + bar, h)) {
-                sum += x;
-                count++;
-            }
-        }
-        if (count < 3) return false;
-        int arrow = (int) (sum / count);
-        return arrow >= start - TOLERANCE && arrow <= end + TOLERANCE;
-    }
+		boolean[] orange = new boolean[width];
+		for (int x = x0; x < x1; x++) orange[x] = isOrange(p.argb(x, row));
 
-    private static boolean isOrangeOrShade(int c) {
-        int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
-        return r > 90 && r - b > 60 && g < r;
-    }
+		// Posisi kursor: kolom putih kebiruan yang ada di ATAS dan di BAWAH bar sekaligus.
+		boolean[] cursor = new boolean[width];
+		for (int x = x0; x < x1; x++) {
+			cursor[x] = count(p, x, row - t * 7 / 2, row - t, height) * STEP >= t * 0.7
+					&& count(p, x, row + t * 3 / 5, row + t * 3, height) * STEP >= t * 0.7;
+		}
+		double cursorX = -1;
+		for (int[] run : runs(cursor, 2)) {
+			int w = run[1] - run[0] + 1;
+			if (w >= t * 0.3 && w <= t * 2.5) {
+				cursorX = (run[0] + run[1]) / 2.0;
+				break;
+			}
+		}
+		if (cursorX < 0) return null;
 
-    private static boolean hasArrow(Pixels p, int x, int from, int to, int h) {
-        for (int y = Math.max(0, from); y <= Math.min(h - 1, to); y++) {
-            if (isArrow(p.argb(x, y))) return true;
-        }
-        return false;
-    }
+		// Zona oren; celah kecil diisi karena kursor bisa menutupi sebagian zona.
+		int[] best = null;
+		for (int[] run : runs(orange, t * 3)) {
+			if (best == null || run[1] - run[0] > best[1] - best[0]) best = run;
+		}
+		if (best == null || best[1] - best[0] < t * 4) return null;
+		return new Bar(best[0], best[1], cursorX);
+	}
+
+	private static int count(Pixels p, int x, int from, int to, int height) {
+		int n = 0;
+		for (int y = Math.max(0, from); y < Math.min(height, to); y += STEP) {
+			if (isCursor(p.argb(x, y))) n++;
+		}
+		return n;
+	}
+
+	private static List<int[]> runs(boolean[] v, int maxGap) {
+		List<int[]> out = new ArrayList<>();
+		int[] cur = null;
+		for (int i = 0; i < v.length; i++) {
+			if (!v[i]) continue;
+			if (cur != null && i - cur[1] <= maxGap + 1) {
+				cur[1] = i;
+			} else {
+				cur = new int[] {i, i};
+				out.add(cur);
+			}
+		}
+		return out;
+	}
 }

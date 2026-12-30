@@ -1,1 +1,1 @@
-{ "key.autobar.toggle": "AutoBar On/Off", "key.category.autobar.main": "AutoBar" }
+{ "key.autobar.toggle": "AutoBar On/Off", "key.autobar.lead_down": "Lead -10 ms", "key.autobar.lead_up": "Lead +10 ms", "key.category.autobar.main": "AutoBar" }
