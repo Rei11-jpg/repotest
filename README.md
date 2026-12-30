@@ -7,3 +7,5 @@ Build tanpa PC: upload semua isi folder ke repo GitHub (termasuk `.github`), buk
 Pasang: taruh jar (bukan -sources) dan Fabric API di folder `mods`.
 
 Tombol [ dan ] = atur lead. Klik telat: tekan ]. Klik kecepetan: tekan [.
+
+Tombol G = smelting ON/OFF. Tombol ; dan ' = turunkan/naikkan CPS smelting.
