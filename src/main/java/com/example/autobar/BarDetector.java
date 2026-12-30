@@ -25,6 +25,94 @@ public final class BarDetector {
 	}
 
 	public static Bar find(Pixels p, int width, int height) {
+		Bar mining = findOrange(p, width, height);
+		return mining != null ? mining : findBlue(p, width, height);
+	}
+
+	// ----- Bar biru (chopping): target = putih + biru terang di sebelahnya -----
+
+	private static boolean near(int c, int r, int g, int b, int tol) {
+		return Math.abs(((c >> 16) & 255) - r) <= tol && Math.abs(((c >> 8) & 255) - g) <= tol
+				&& Math.abs((c & 255) - b) <= tol;
+	}
+
+	private static boolean isBrightBlue(int c) {
+		return near(c, 74, 148, 249, 12);
+	}
+
+	private static boolean isTargetWhite(int c) {
+		return near(c, 235, 243, 252, 5); // bingkai bar (224,235,244) tidak ikut
+	}
+
+	private static boolean isPointer(int c) {
+		return near(c, 252, 252, 252, 5) || isBrightBlue(c);
+	}
+
+	private static Bar findBlue(Pixels p, int width, int height) {
+		int x0 = width / 20, x1 = width - x0;
+		int yEnd = (int) (height * 0.85);
+		int top = -1;
+		for (int y = (int) (height * 0.40); y < yEnd; y += STEP) {
+			int blue = 0, white = 0;
+			for (int x = x0; x < x1; x++) {
+				int c = p.argb(x, y);
+				if (isBrightBlue(c)) blue++;
+				else if (isTargetWhite(c)) white++;
+			}
+			if (blue >= width / 50 && white >= width / 100) {
+				if (top < 0) top = y;
+			} else if (top >= 0) {
+				Bar bar = checkBlue(p, width, height, top, y - STEP);
+				if (bar != null) return bar;
+				top = -1;
+			}
+		}
+		return null;
+	}
+
+	private static Bar checkBlue(Pixels p, int width, int height, int top, int bottom) {
+		int row = (top + bottom) / 2;
+		int t = bottom - top + STEP; // tinggi isi bar
+		if (t < 6 || t > height / 10) return null;
+		int x0 = width / 20, x1 = width - x0;
+
+		boolean[] target = new boolean[width];
+		for (int x = x0; x < x1; x++) {
+			int c = p.argb(x, row);
+			target[x] = isBrightBlue(c) || isTargetWhite(c);
+		}
+		int[] zone = null;
+		for (int[] run : runs(target, t)) { // celah = tertutup garis panah
+			if (zone == null || run[1] - run[0] > zone[1] - zone[0]) zone = run;
+		}
+		if (zone == null || zone[1] - zone[0] < t * 3) return null;
+
+		// Panah: ujung putih/biru yang ada di ATAS dan di BAWAH bar sekaligus.
+		boolean[] pointer = new boolean[width];
+		for (int x = x0; x < x1; x++) {
+			pointer[x] = pointerCount(p, x, top - t * 2, top - t * 3 / 4, height) * STEP >= t / 4.0
+					&& pointerCount(p, x, bottom + t * 3 / 4, bottom + t * 9 / 4, height) * STEP >= t / 4.0;
+		}
+		for (int[] run : runs(pointer, 2)) {
+			int w = run[1] - run[0] + 1;
+			if (w >= t * 0.3 && w <= t * 2.5) {
+				return new Bar(zone[0], zone[1], (run[0] + run[1]) / 2.0);
+			}
+		}
+		return null;
+	}
+
+	private static int pointerCount(Pixels p, int x, int from, int to, int height) {
+		int n = 0;
+		for (int y = Math.max(0, from); y < Math.min(height, to); y += STEP) {
+			if (isPointer(p.argb(x, y))) n++;
+		}
+		return n;
+	}
+
+	// ----- Bar oren (mining) -----
+
+	private static Bar findOrange(Pixels p, int width, int height) {
 		int x0 = width / 20, x1 = width - x0;
 		int yEnd = (int) (height * 0.80);
 		int minPixels = width / 40;
