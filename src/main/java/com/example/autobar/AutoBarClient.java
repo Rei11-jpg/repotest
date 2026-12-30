@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -21,6 +20,7 @@ public class AutoBarClient implements ClientModInitializer {
     private static int cps = 9;               // klik per detik maksimum saat smelting
     private static boolean reading = false;  // masih menunggu gambar layar
     private static long readingSince;
+    private static long barSeenAt;           // terakhir kali bar terlihat
     private static int leadMs = 50;          // kompensasi ping
 
     @Override
@@ -75,12 +75,14 @@ public class AutoBarClient implements ClientModInitializer {
         }
         long now = System.currentTimeMillis();
         if (reading && now - readingSince < 500) return;
+        // Ada bar: cek sekitar 40x per detik. Tidak ada bar: cukup 10x per detik.
+        if (now - readingSince < (now - barSeenAt < 1000 ? 25 : 100)) return;
         reading = true;
         readingSince = now;
 
-        ScreenshotRecorder.takeScreenshot(client.getFramebuffer(), image -> {
-            try (image) {
-                BarDetector.Bar bar = BarDetector.find(image::getColorArgb, image.getWidth(), image.getHeight());
+        ScreenBand.capture(client.getFramebuffer(), (pixels, width, height) -> {
+                BarDetector.Bar bar = BarDetector.find(pixels, width, height);
+                if (bar != null) barSeenAt = now;
                 double delay = System.currentTimeMillis() - now; // umur gambar
                 boolean click = smelting
                         ? SMELT.update(bar, now, cps)
@@ -88,9 +90,6 @@ public class AutoBarClient implements ClientModInitializer {
                 if (click && active(client)) {
                     KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(client.options.attackKey));
                 }
-            } finally {
-                reading = false;
-            }
-        });
+        }, () -> reading = false);
     }
 }
