@@ -28,21 +28,30 @@ final class ScreenBand {
         }
         int pixelSize = texture.getFormat().pixelSize();
         GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "autobar band",
-                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) width * rows * pixelSize);
+                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                // Harus seukuran layar penuh: game menolak penampung yang pas seukuran pita.
+                (long) width * height * pixelSize);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        // Tekstur dihitung dari bawah, layar dari atas.
-        encoder.copyTextureToBuffer(texture, buffer, 0L, () -> {
-            try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
-                ByteBuffer data = view.data();
-                reader.read((x, y) -> {
-                    if (x < 0 || x >= width || y < top || y >= bottom) return 0;
-                    int i = ((bottom - 1 - y) * width + x) * pixelSize;
-                    return 0xFF000000 | (data.get(i) & 255) << 16 | (data.get(i + 1) & 255) << 8 | (data.get(i + 2) & 255);
-                }, width, height);
-            } finally {
-                buffer.close();
-                done.run();
-            }
-        }, 0, 0, height - bottom, width, rows);
+        try {
+            // Tekstur dihitung dari bawah, layar dari atas.
+            encoder.copyTextureToBuffer(texture, buffer, 0L, () -> {
+                try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
+                    ByteBuffer data = view.data();
+                    reader.read((x, y) -> {
+                        if (x < 0 || x >= width || y < top || y >= bottom) return 0;
+                        int i = ((bottom - 1 - y) * width + x) * pixelSize;
+                        return 0xFF000000 | (data.get(i) & 255) << 16 | (data.get(i + 1) & 255) << 8 | (data.get(i + 2) & 255);
+                    }, width, height);
+                } finally {
+                    buffer.close();
+                    done.run();
+                }
+            }, 0, 0, height - bottom, width, rows);
+        } catch (RuntimeException e) {
+            // Jangan sampai game ikut crash.
+            System.err.println("[AutoBar] gagal ambil layar: " + e);
+            buffer.close();
+            done.run();
+        }
     }
 }
