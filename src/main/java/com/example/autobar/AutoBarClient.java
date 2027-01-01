@@ -18,6 +18,8 @@ public class AutoBarClient implements ClientModInitializer {
     private static boolean reading = false;  // masih menunggu gambar layar
     private static long readingSince;
     private static long barSeenAt;           // terakhir kali bar terlihat
+    private static int barRow = -1;          // baris bar di layar, supaya cuma area itu yang diambil
+    private static long costNanos, reads;    // untuk laporan beban
     private static int leadMs = 50;          // kompensasi ping
 
     @Override
@@ -32,6 +34,11 @@ public class AutoBarClient implements ClientModInitializer {
                 enabled = !enabled;
                 TIMER.reset();
                 say(client, enabled ? "§a[AutoBar] ON" : "§c[AutoBar] OFF");
+                if (!enabled && reads > 0) {
+                    say(client, String.format("[AutoBar] rata-rata baca layar: %.2f ms", costNanos / 1e6 / reads));
+                    costNanos = 0;
+                    reads = 0;
+                }
             }
             while (less.wasPressed()) say(client, "[AutoBar] Lead: " + (leadMs -= 10) + " ms");
             while (more.wasPressed()) say(client, "[AutoBar] Lead: " + (leadMs += 10) + " ms");
@@ -59,13 +66,21 @@ public class AutoBarClient implements ClientModInitializer {
         long now = System.currentTimeMillis();
         if (reading && now - readingSince < 500) return;
         // Ada bar: cek sekitar 40x per detik. Tidak ada bar: cukup 10x per detik.
-        if (now - readingSince < (now - barSeenAt < 1000 ? 25 : 100)) return;
+        if (now - readingSince < (now - barSeenAt < 1000 ? 33 : 150)) return;
         reading = true;
         readingSince = now;
 
-        ScreenBand.capture(client.getFramebuffer(), (pixels, width, height) -> {
+        if (now - barSeenAt >= 1000) barRow = -1; // bar hilang: cari lagi di seluruh area
+
+        ScreenBand.capture(client.getFramebuffer(), barRow, (pixels, width, height) -> {
+                long readStart = System.nanoTime();
                 BarDetector.Bar bar = BarDetector.find(pixels, width, height);
-                if (bar != null) barSeenAt = now;
+                if (bar != null) {
+                    barSeenAt = now;
+                    barRow = bar.row();
+                }
+                costNanos += System.nanoTime() - readStart;
+                reads++;
                 double delay = System.currentTimeMillis() - now; // umur gambar
                 if (TIMER.update(bar, now, delay + leadMs, MARGIN) && active(client)) {
                     KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(client.options.attackKey));

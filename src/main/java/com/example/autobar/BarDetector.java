@@ -9,7 +9,7 @@ public final class BarDetector {
 		int argb(int x, int y);
 	}
 
-	public record Bar(int zoneLeft, int zoneRight, double cursorX) {
+	public record Bar(int zoneLeft, int zoneRight, double cursorX, int row) {
 	}
 
 	private static final int STEP = 2;
@@ -96,7 +96,7 @@ public final class BarDetector {
 		for (int[] run : runs(pointer, 2)) {
 			int w = run[1] - run[0] + 1;
 			if (w >= t * 0.3 && w <= t * 2.5) {
-				return new Bar(zone[0], zone[1], (run[0] + run[1]) / 2.0);
+				return new Bar(zone[0], zone[1], (run[0] + run[1]) / 2.0, row);
 			}
 		}
 		return null;
@@ -164,7 +164,7 @@ public final class BarDetector {
 			if (best == null || run[1] - run[0] > best[1] - best[0]) best = run;
 		}
 		if (best == null || best[1] - best[0] < t * 4) return null;
-		return new Bar(best[0], best[1], cursorX);
+		return new Bar(best[0], best[1], cursorX, row);
 	}
 
 	private static int count(Pixels p, int x, int from, int to, int height) {
