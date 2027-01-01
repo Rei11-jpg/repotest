@@ -5,6 +5,6 @@
   "name": "AutoBar",
   "environment": "client",
   "mixins": ["autobar.mixins.json"],
-  "entrypoints": { "client": ["com.example.autobar.AutoBarClient"] },
+  "entrypoints": { "client": ["com.example.autobar.AutoBarClient", "com.example.autobar.CaptureTest"] },
   "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
 }
